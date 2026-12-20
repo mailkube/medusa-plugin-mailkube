@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { toSendParams, type SendableNotification } from "../src/payload.js";
-import { medusaNotification, wireBody } from "./helpers.js";
+import { medusaNotification, wireBody, wireRequest } from "./helpers.js";
 
+type PayloadDefaultsForTest = { from?: string; reply_to?: string };
 const NO_DEFAULTS = {};
 const BASE_BODY = {
   to: "customer@example.test",
@@ -123,8 +124,105 @@ describe("toSendParams: the sender and the reply-to", () => {
   });
 
   it.each([undefined, null, ""])("treats an option from of %j as unset", async (from) => {
-    const body = await wire({ from: null }, { from: from as string });
+    const body = await wire({ from: null }, { from: from ?? undefined });
 
     expect(body).not.toHaveProperty("from");
+  });
+});
+
+describe("toSendParams: provider data", () => {
+  const withData = (provider_data: unknown, options: PayloadDefaultsForTest = NO_DEFAULTS) =>
+    wire({ provider_data }, options);
+
+  it("maps every key to its field on the wire", async () => {
+    const scheduledAt = "2026-12-24T09:00:00.000Z";
+    const body = await withData({
+      cc: ["a@example.test", "b@example.test"],
+      bcc: "audit@example.test",
+      reply_to: "support@example.test",
+      headers: { "X-Order": "order_1" },
+      tags: [{ name: "kind", value: "order" }],
+      topic: "orders",
+      scheduled_at: scheduledAt,
+      batch_id: "batch_1",
+    });
+
+    expect(body).toEqual({
+      ...BASE_BODY,
+      cc: ["a@example.test", "b@example.test"],
+      bcc: "audit@example.test",
+      reply_to: "support@example.test",
+      headers: { "X-Order": "order_1" },
+      tags: [{ name: "kind", value: "order" }],
+      topic: "orders",
+      scheduled_at: scheduledAt,
+      batch_id: "batch_1",
+    });
+  });
+
+  it("sends a Date as scheduled_at in ISO form", async () => {
+    const body = await withData({ scheduled_at: new Date("2026-12-24T09:00:00Z") });
+
+    expect(body.scheduled_at).toBe("2026-12-24T09:00:00.000Z");
+  });
+
+  it("lets provider_data.reply_to override the option's", async () => {
+    const body = await withData(
+      { reply_to: "orders@acme.test" },
+      { reply_to: "support@acme.test" },
+    );
+
+    expect(body.reply_to).toBe("orders@acme.test");
+  });
+
+  it("falls back to the option's reply_to when provider_data has none", async () => {
+    const body = await withData({ topic: "orders" }, { reply_to: "support@acme.test" });
+
+    expect(body.reply_to).toBe("support@acme.test");
+  });
+
+  it.each([null, undefined, {}])("adds nothing for provider_data %j", async (provider_data) => {
+    expect(await withData(provider_data)).toEqual(BASE_BODY);
+  });
+
+  it.each(["cc", "bcc", "reply_to", "topic", "batch_id", "scheduled_at"])(
+    "treats %s of null or an empty string as unset",
+    async (key) => {
+      expect(await withData({ [key]: null })).toEqual(BASE_BODY);
+      expect(await withData({ [key]: "" })).toEqual(BASE_BODY);
+    },
+  );
+});
+
+describe("toSendParams: the idempotency key", () => {
+  const request = (overrides: Record<string, unknown>) => {
+    const notification = medusaNotification(overrides) as unknown as SendableNotification;
+    return wireRequest(toSendParams(notification, {}));
+  };
+
+  it("sends the notification id as the Idempotency-Key header, never in the body", async () => {
+    const sent = await request({ id: "noti_01JABC" });
+
+    expect(sent.headers["Idempotency-Key"]).toBe("noti_01JABC");
+    expect(sent.body).not.toHaveProperty("idempotencyKey");
+    expect(JSON.stringify(sent.body)).not.toContain("noti_01JABC");
+  });
+
+  it("ignores the caller's idempotency_key: the id alone is the key", async () => {
+    const sent = await request({ id: "noti_01JABC", idempotency_key: "order-1234-placed" });
+
+    expect(sent.headers["Idempotency-Key"]).toBe("noti_01JABC");
+  });
+
+  it.each([undefined, null, ""])("sends no key without an id (%j)", async (id) => {
+    const sent = await request({ id });
+
+    expect(sent.headers).not.toHaveProperty("Idempotency-Key");
+  });
+
+  it("never sets a signal of its own", () => {
+    const params = toSendParams(medusaNotification(), {});
+
+    expect(params).not.toHaveProperty("signal");
   });
 });

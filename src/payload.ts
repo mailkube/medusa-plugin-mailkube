@@ -9,6 +9,7 @@
  */
 import type { SendEmailParams } from "@mailkube/mailkube-node";
 
+import { toAttachment, type NotificationAttachment } from "./attachments.js";
 import type { MailkubeProviderOptions } from "./config.js";
 import { isUnset, omitUndefined } from "./unset.js";
 
@@ -27,6 +28,7 @@ export interface SendableNotification {
   to?: string | null;
   from?: string | null;
   content?: NotificationContent | null;
+  attachments?: NotificationAttachment[] | null;
 }
 
 /** The provider defaults the payload reads. */
@@ -74,5 +76,8 @@ export function toSendParams(
     html: setOrUndefined(content.html),
     text: setOrUndefined(content.text),
     replyTo: setOrUndefined(defaults.reply_to),
+    attachments: notification.attachments?.length
+      ? notification.attachments.map(toAttachment)
+      : undefined,
   });
 }

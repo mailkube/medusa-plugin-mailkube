@@ -214,7 +214,7 @@ jobs:
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
       # The cases the harness holds at this commit; check-jest.mjs compares it exactly.
-      CASES: "15"
+      CASES: "21"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -263,7 +263,7 @@ jobs:
       DB_HOST: localhost
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
-      CASES: "15"
+      CASES: "21"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

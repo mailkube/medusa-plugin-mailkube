@@ -7,7 +7,15 @@
  * therefore throws a `MedusaError` subclass, which is the contract, and starts the message with
  * the class of the failure, which is the part that survives.
  */
+import {
+  ApiError,
+  AuthenticationError,
+  ConflictError,
+  ConnectionError,
+} from "@mailkube/mailkube-node";
 import { MedusaError } from "@medusajs/framework/utils";
+
+const RETRY = "retry with the same idempotency_key if you passed one";
 
 /** One of Medusa's error types, such as `INVALID_DATA`. */
 export type MedusaErrorType = (typeof MedusaError.Types)[keyof typeof MedusaError.Types];
@@ -70,5 +78,104 @@ export function refusal(key: string, reason: string): MailkubeNotificationError 
   return new MailkubeNotificationError(`${key}: ${reason}`, {
     type: MedusaError.Types.INVALID_DATA,
     permanent: true,
+  });
+}
+
+/**
+ * Whether sending the same message again may succeed: a rate limit, a server error, or a
+ * concurrent request with the same idempotency key. Anything else the API said is final.
+ * @param error - The API error.
+ * @returns True when a retry may get a different answer.
+ */
+function isTransient(error: ApiError): boolean {
+  return (
+    error.statusCode === 429 ||
+    error.statusCode >= 500 ||
+    (error instanceof ConflictError && error.errorName === "concurrent_idempotent_requests")
+  );
+}
+
+/**
+ * Medusa's error type for an API answer.
+ * @param error - The API error.
+ * @returns `UNAUTHORIZED` for a refused key, `CONFLICT` for an idempotency conflict,
+ *   `UNEXPECTED_STATE` when a retry may work, `INVALID_DATA` for everything else.
+ */
+function typeOf(error: ApiError): MedusaErrorType {
+  if (isTransient(error)) {
+    return MedusaError.Types.UNEXPECTED_STATE;
+  }
+  if (error instanceof AuthenticationError) {
+    return MedusaError.Types.UNAUTHORIZED;
+  }
+  return error instanceof ConflictError
+    ? MedusaError.Types.CONFLICT
+    : MedusaError.Types.INVALID_DATA;
+}
+
+/**
+ * The start of the message: the class of the failure, which is the part Medusa keeps.
+ * @param error - The API error.
+ * @param permanent - Whether a retry cannot succeed.
+ * @returns The prefix, with the wait the API asked for when it gave one.
+ */
+function lead(error: ApiError, permanent: boolean): string {
+  if (permanent) {
+    return "Mailkube refused the message";
+  }
+  const wait = error.retryAfter === undefined ? "" : `, after ${String(error.retryAfter)}s`;
+  return `Mailkube could not send the message, ${RETRY}${wait}`;
+}
+
+/**
+ * Translate an API error: the API's reason, its name and the request id in the message, so what
+ * Medusa keeps is something a developer can act on.
+ * @param error - The API error.
+ * @returns The provider error.
+ */
+function fromApiError(error: ApiError): MailkubeNotificationError {
+  const permanent = !isTransient(error);
+  const detail = [error.errorName, error.requestId && `request ${error.requestId}`]
+    .filter(Boolean)
+    .join(", ");
+  return new MailkubeNotificationError(`${lead(error, permanent)}: ${error.message} (${detail})`, {
+    type: typeOf(error),
+    permanent,
+    errorName: error.errorName,
+    retryAfter: error.retryAfter,
+    requestId: error.requestId,
+    cause: error,
+  });
+}
+
+/**
+ * Translate whatever `send()` raised into the provider's error.
+ *
+ * An SDK refusal made before any request, a malformed value that raised a `TypeError` and every
+ * other exception are permanent: sending the same message again raises the same exception.
+ * @param error - The raised value.
+ * @returns The error to reject with.
+ */
+export function toNotificationError(error: unknown): MailkubeNotificationError {
+  if (error instanceof MailkubeNotificationError) {
+    return error;
+  }
+  if (error instanceof ApiError) {
+    return fromApiError(error);
+  }
+  if (error instanceof ConnectionError) {
+    return new MailkubeNotificationError(
+      `Mailkube could not be reached, ${RETRY}: ${error.message}`,
+      {
+        type: MedusaError.Types.UNEXPECTED_STATE,
+        permanent: false,
+        cause: error,
+      },
+    );
+  }
+  return new MailkubeNotificationError(error instanceof Error ? error.message : String(error), {
+    type: MedusaError.Types.INVALID_DATA,
+    permanent: true,
+    cause: error,
   });
 }

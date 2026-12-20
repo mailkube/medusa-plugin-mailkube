@@ -237,3 +237,92 @@ describe("send", () => {
     },
   );
 });
+
+// Each example the README and docs/ show is sent here exactly as written, with the id Medusa adds.
+describe("documentation examples", () => {
+  it("README, Send: content, template and data, an idempotency key", async () => {
+    const { service, stub } = setup();
+
+    await service.send(
+      medusaNotification({
+        id: "noti_readme",
+        to: "customer@example.com",
+        template: "order-placed",
+        data: { order_id: "order_01" },
+        content: {
+          subject: "Your order is confirmed",
+          html: "<p>Thanks for your order.</p>",
+          text: "Thanks for your order.",
+        },
+        idempotency_key: "order_01-placed",
+      }),
+    );
+
+    expect(stub.calls[0]?.body).toEqual({
+      from: "Acme <hello@acme.test>",
+      reply_to: "help@acme.test",
+      to: "customer@example.com",
+      subject: "Your order is confirmed",
+      html: "<p>Thanks for your order.</p>",
+      text: "Thanks for your order.",
+    });
+  });
+
+  it("README, Mailkube features: cc, tags and scheduled_at", async () => {
+    const { service, stub } = setup({ status: 202, body: { id: "em_s", status: "scheduled" } });
+
+    await service.send(
+      medusaNotification({
+        to: "customer@example.com",
+        template: undefined,
+        content: { subject: "Your order shipped", text: "It is on its way." },
+        provider_data: {
+          cc: ["support@yourdomain.com"],
+          tags: [{ name: "kind", value: "shipping" }],
+          scheduled_at: "2026-12-24T09:00:00Z",
+        },
+      }),
+    );
+
+    expect(stub.calls[0]?.body).toMatchObject({
+      cc: ["support@yourdomain.com"],
+      tags: [{ name: "kind", value: "shipping" }],
+      scheduled_at: "2026-12-24T09:00:00Z",
+    });
+  });
+
+  it("docs, Mailkube features: tags and a topic", async () => {
+    const { service, stub } = setup();
+
+    await service.send(
+      medusaNotification({
+        content: { subject: "Your order shipped", text: "It is on its way." },
+        provider_data: { tags: [{ name: "kind", value: "shipping" }], topic: "orders" },
+        idempotency_key: "order_01-shipped",
+      }),
+    );
+
+    expect(stub.calls[0]?.body).toMatchObject({
+      tags: [{ name: "kind", value: "shipping" }],
+      topic: "orders",
+    });
+  });
+
+  it("docs, Rendering content: a rendered subject, html and text beside a template label", async () => {
+    const { service, stub } = setup();
+
+    await service.send(
+      medusaNotification({
+        to: "reset@example.com",
+        template: "reset-password",
+        content: { subject: "Reset your password", html: "<p>token</p>", text: "token" },
+      }),
+    );
+
+    expect(stub.calls[0]?.body).toMatchObject({
+      to: "reset@example.com",
+      subject: "Reset your password",
+    });
+    expect(stub.calls[0]?.body).not.toHaveProperty("template");
+  });
+});

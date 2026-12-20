@@ -35,6 +35,27 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
+  # The harness is a Medusa application of its own, so its lockfile is separate. The `@medusajs/*`
+  # packages must move together (Medusa requires the family at one version), and the lockfile
+  # carries the family's pin: `scripts/pin-floor.mjs` reads it to build the floor tree.
+  - package-ecosystem: "npm"
+    directory: "/test/integration/app"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+    groups:
+      medusa:
+        patterns:
+          - "@medusajs/*"
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: "github-actions"
     directory: "/"
     target-branch: "develop"

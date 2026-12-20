@@ -184,6 +184,114 @@ jobs:
           node smoke/run.mjs
           node smoke/require.cjs
 
+  integration:
+    # The provider inside a real Medusa 2 application: Medusa's own medusaIntegrationTestRunner,
+    # a throwaway Postgres, the packed tarball installed the way a project installs it, and the
+    # real SDK pointed at a mock Mailkube API on 127.0.0.1:4010. The harness's lockfile (the latest
+    # Medusa), on every Node the package supports. A deviation from INTEGRATION_CONTRACT.md's "no
+    # host application, no database", recorded in .rules/MEDUSA_INTEGRATION.md.
+    needs: pack
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24", "26"]
+    services:
+      postgres:
+        image: postgres:15.20-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Medusa's test runner turns SSL on for any host that is not "localhost".
+      DB_HOST: localhost
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      # The cases the harness holds at this commit; check-jest.mjs compares it exactly.
+      CASES: "15"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: tarball
+      - name: Install the harness and the tarball
+        working-directory: test/integration/app
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund "$GITHUB_WORKSPACE/pkg.tgz"
+      - name: Run Medusa's integration tests
+        working-directory: test/integration/app
+        run: |
+          set +e
+          TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules \
+            npx jest --runInBand --forceExit --json --outputFile=/tmp/jest.json
+          rc=$?
+          echo "jest exit: $rc"
+          node scripts/check-jest.mjs "$CASES" /tmp/jest.json || exit 1
+          exit $rc
+
+  integration-floor:
+    # The same harness on the oldest Medusa and SDK the manifest allows, on the oldest Node: the
+    # whole @medusajs family at 2.22.7 (the first release whose Notification Module keeps a
+    # notification's id across a retry) and the SDK at 1.3.1. Pinning one package leaves a mixed
+    # tree, so scripts/pin-floor.mjs overrides the whole family and scripts/check-floor.mjs fails
+    # unless the installed tree is the floor.
+    needs: pack
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15.20-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      CASES: "15"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22.0"
+      - uses: actions/download-artifact@v8
+        with:
+          name: tarball
+      - name: Pin the Medusa family to the floor
+        working-directory: test/integration/app
+        run: node scripts/pin-floor.mjs 2.22.7
+      - name: Resolve the floor and install the tarball
+        working-directory: test/integration/app
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund "$GITHUB_WORKSPACE/pkg.tgz" @mailkube/mailkube-node@1.3.1
+          node scripts/check-floor.mjs 2.22.7 1.3.1
+      - name: Run Medusa's integration tests
+        working-directory: test/integration/app
+        run: |
+          set +e
+          TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules \
+            npx jest --runInBand --forceExit --json --outputFile=/tmp/jest.json
+          rc=$?
+          echo "jest exit: $rc"
+          node scripts/check-jest.mjs "$CASES" /tmp/jest.json || exit 1
+          exit $rc
+
   # No examples job, on purpose: an integration ships no `examples/` (INTEGRATION_CONTRACT.md,
   # Documentation). Every snippet in README.md and docs/ has a test in test/service.test.ts
   # instead, so the example-compilation gate of CI_GATES.md has nothing to compile.

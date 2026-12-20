@@ -14,3 +14,14 @@
 export function isUnset(value: unknown): value is undefined | null | "" {
   return value === undefined || value === null || value === "";
 }
+
+/**
+ * Drop the keys whose value is `undefined`, so an unset field is absent from the object rather than
+ * present as `undefined`, and the SDK's own defaults apply to it.
+ * @param candidate - An object whose optional fields may hold `undefined`.
+ * @returns A copy without those keys.
+ */
+export function omitUndefined<T extends object>(candidate: T): T {
+  const entries: [string, unknown][] = Object.entries(candidate);
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined)) as T;
+}

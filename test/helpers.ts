@@ -131,3 +131,37 @@ export async function wireRequest(params: Partial<SendEmailParams>): Promise<Cap
 export async function wireBody(params: Partial<SendEmailParams>): Promise<Record<string, unknown>> {
   return (await wireRequest(params)).body ?? {};
 }
+
+/** What `send()` receives: Medusa's notification record, bookkeeping keys included. */
+export type NotificationRecord = Record<string, unknown>;
+
+/**
+ * A valid notification as the Notification Module builds it for `send()`: the whole record it is
+ * about to persist, `{ id, ...entry, provider_id }`, with the module's own bookkeeping keys, none of
+ * which the provider reads except `id`.
+ * @param overrides - Keys to set or replace.
+ * @returns The notification.
+ */
+export function medusaNotification(overrides: NotificationRecord = {}): NotificationRecord {
+  return {
+    id: "noti_01JTESTNOTIFICATION",
+    to: "customer@example.test",
+    from: null,
+    channel: "email",
+    template: "order-placed",
+    data: { order_id: "order_1" },
+    content: { subject: "Your order is confirmed", html: "<p>Thanks</p>", text: "Thanks" },
+    provider_id: "mailkube",
+    trigger_type: null,
+    resource_id: null,
+    resource_type: null,
+    receiver_id: null,
+    original_notification_id: null,
+    idempotency_key: null,
+    external_id: null,
+    status: "pending",
+    attachments: null,
+    provider_data: null,
+    ...overrides,
+  };
+}

@@ -1,0 +1,32 @@
+{
+  "name": "medusa-plugin-mailkube-harness",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A minimal Medusa 2 application that runs medusa-plugin-mailkube inside the real Notification Module. Test-only: it is never published.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test:integration:http": "TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules jest --runInBand --forceExit"
+  },
+  "dependencies": {
+    "@medusajs/admin-sdk": "2.25.0",
+    "@medusajs/cli": "2.25.0",
+    "@medusajs/framework": "2.25.0",
+    "@medusajs/medusa": "2.25.0",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@medusajs/test-utils": "2.25.0",
+    "@swc/core": "^1.7.28",
+    "@swc/jest": "^0.2.36",
+    "@types/jest": "^29.5.13",
+    "@types/node": "^22.10.0",
+    "jest": "^29.7.0",
+    "typescript": "^5.6.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "ajv-formats": "3.0.1"
+  }
+}

@@ -46,6 +46,40 @@ jobs:
       - name: Tests + coverage (vitest, 90% on four metrics)
         run: npm test
 
+  floor:
+    # The lowest versions package.json accepts, on the lowest Node it accepts: the SDK's ^1.3.1 and
+    # the framework's ^2.22.7, on engines.node's 22.22.0. The lockfile above only ever tests the
+    # newest. The whole unit suite runs and the types tests compile against the floor's own
+    # declarations; nothing is skipped. The framework is a per-package pin over a lockfile at a
+    # newer Medusa, which can leave a mixed tree, so one copy of @medusajs/framework and of
+    # @medusajs/utils must exist and both must read the floor. Medusa's own floor is the
+    # `integration-floor` job's. See .rules/CI_GATES.md section 2.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22.0"
+          cache: npm
+      - run: npm install
+      - name: Resolve the floor
+        run: npm install --no-save @mailkube/mailkube-node@1.3.1 @medusajs/framework@2.22.7
+      - name: The floor is what is installed, in one copy
+        run: |
+          # The exact dev pin (2.25.0) reads "invalid" against the floor by design: the loop below
+          # is the assertion.
+          npm ls @mailkube/mailkube-node @medusajs/framework || true
+          for p in framework utils; do
+            n="$(find node_modules -path "*/@medusajs/$p/package.json" | wc -l)"
+            v="$(node -p "require('./node_modules/@medusajs/$p/package.json').version")"
+            echo "@medusajs/$p: $n copy, version $v"
+            [ "$n" -eq 1 ] && [ "$v" = "2.22.7" ] || exit 1
+          done
+      - name: Type check against the floor
+        run: npm run typecheck
+      - name: Tests against the floor
+        run: npx vitest run
+
   pack:
     # Build the tarball once; every job below installs THIS artifact, so they test what an
     # application installs rather than what the source tree happens to compile to.
@@ -89,8 +123,12 @@ jobs:
         run: node scripts/check-package.mjs pkg.tgz
       - name: publint
         run: npx --yes publint@0.3 pkg.tgz
+      # `cjs-only-exports-default` is ignored on purpose: Medusa's loader reads `default ?? module`
+      # and unwraps `default.default` (`resolveExports` in @medusajs/utils), so the provider is the
+      # entry's `exports.default`, exactly as in Medusa's own providers. The rule warns that a Node
+      # ESM `import x from` then needs `.default`, which a Medusa project never does.
       - name: Are the types wrong?
-        run: npx --yes @arethetypeswrong/cli@0.18 --profile node16 pkg.tgz
+        run: npx --yes @arethetypeswrong/cli@0.18 --profile node16 pkg.tgz --ignore-rules cjs-only-exports-default
       # Publish readiness: the registry's own manifest checks, which publint and attw do not run.
       # `--dry-run` sends nothing. `--tag` is required: CI packs the tree's permanent `0.0.0`
       # placeholder (see .rules/RELEASE.md), and npm refuses to imply `latest` for a version below
@@ -145,6 +183,114 @@ jobs:
         run: |
           node smoke/run.mjs
           node smoke/require.cjs
+
+  integration:
+    # The provider inside a real Medusa 2 application: Medusa's own medusaIntegrationTestRunner,
+    # a throwaway Postgres, the packed tarball installed the way a project installs it, and the
+    # real SDK pointed at a mock Mailkube API on 127.0.0.1:4010. The harness's lockfile (the latest
+    # Medusa), on every Node the package supports. A deviation from INTEGRATION_CONTRACT.md's "no
+    # host application, no database", recorded in .rules/MEDUSA_INTEGRATION.md.
+    needs: pack
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24", "26"]
+    services:
+      postgres:
+        image: postgres:15.20-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Medusa's test runner turns SSL on for any host that is not "localhost".
+      DB_HOST: localhost
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      # The cases the harness holds at this commit; check-jest.mjs compares it exactly.
+      CASES: "22"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: tarball
+      - name: Install the harness and the tarball
+        working-directory: test/integration/app
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund "$GITHUB_WORKSPACE/pkg.tgz"
+      - name: Run Medusa's integration tests
+        working-directory: test/integration/app
+        run: |
+          set +e
+          TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules \
+            npx jest --runInBand --forceExit --json --outputFile=/tmp/jest.json
+          rc=$?
+          echo "jest exit: $rc"
+          node scripts/check-jest.mjs "$CASES" /tmp/jest.json || exit 1
+          exit $rc
+
+  integration-floor:
+    # The same harness on the oldest Medusa and SDK the manifest allows, on the oldest Node: the
+    # whole @medusajs family at 2.22.7 (the first release whose Notification Module keeps a
+    # notification's id across a retry) and the SDK at 1.3.1. Pinning one package leaves a mixed
+    # tree, so scripts/pin-floor.mjs overrides the whole family and scripts/check-floor.mjs fails
+    # unless the installed tree is the floor.
+    needs: pack
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15.20-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      CASES: "22"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22.0"
+      - uses: actions/download-artifact@v8
+        with:
+          name: tarball
+      - name: Pin the Medusa family to the floor
+        working-directory: test/integration/app
+        run: node scripts/pin-floor.mjs 2.22.7
+      - name: Resolve the floor and install the tarball
+        working-directory: test/integration/app
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund "$GITHUB_WORKSPACE/pkg.tgz" @mailkube/mailkube-node@1.3.1
+          node scripts/check-floor.mjs 2.22.7 1.3.1
+      - name: Run Medusa's integration tests
+        working-directory: test/integration/app
+        run: |
+          set +e
+          TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules \
+            npx jest --runInBand --forceExit --json --outputFile=/tmp/jest.json
+          rc=$?
+          echo "jest exit: $rc"
+          node scripts/check-jest.mjs "$CASES" /tmp/jest.json || exit 1
+          exit $rc
 
   # No examples job, on purpose: an integration ships no `examples/` (INTEGRATION_CONTRACT.md,
   # Documentation). Every snippet in README.md and docs/ has a test in test/service.test.ts
@@ -234,4 +380,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           docker run --rm -e GITHUB_TOKEN -v "$PWD:/input:ro" -w /input lycheeverse/lychee:0.24.2 \
-            --no-progress --config .lychee.toml README.md CONTRIBUTING.md SECURITY.md
+            --no-progress --config .lychee.toml README.md CONTRIBUTING.md SECURITY.md docs
+      # Every Mermaid block must render, and the counts must match the plan's, so a renamed fence
+      # the loop would skip fails here instead of passing by doing nothing.
+      - name: Render the Mermaid diagrams
+        run: |
+          seq="$(cat docs/*.md | grep -c '^sequenceDiagram' || true)"
+          flow="$(cat docs/*.md | grep -c '^flowchart' || true)"
+          [ "$seq" -ge 5 ] || { echo "expected at least 5 sequence diagrams in docs/, found $seq"; exit 1; }
+          [ "$flow" -ge 3 ] || { echo "expected at least 3 flowcharts in docs/, found $flow"; exit 1; }
+          for f in $(grep -l '^```mermaid' README.md docs/*.md); do
+            echo "== mermaid $f"
+            docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/data" minlag/mermaid-cli:12.0.1 \
+              -i "/data/$f" -o "/tmp/$(basename "$f")" > /dev/null
+          done

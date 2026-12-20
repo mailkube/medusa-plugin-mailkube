@@ -221,7 +221,7 @@ describe("toSendParams: the idempotency key", () => {
   });
 
   it("never sets a signal of its own", () => {
-    const params = toSendParams(medusaNotification(), {});
+    const params = toSendParams(medusaNotification() as never, {});
 
     expect(params).not.toHaveProperty("signal");
   });

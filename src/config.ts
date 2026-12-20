@@ -95,19 +95,19 @@ const RULES: ReadonlyMap<string, (typeof OPTION_RULES)[OptionName]> = new Map(
  */
 export function assertOptions(options: unknown): asserts options is MailkubeProviderOptions {
   if (typeof options !== "object" || options === null || Array.isArray(options)) {
-    throw new TypeError('Mailkube provider options must be an object with at least "channels".');
+    throw new TypeError('options must be an object with at least "channels"');
   }
   const bag = options as Record<string, unknown>;
   for (const name of Object.keys(bag)) {
     if (!RULES.has(name)) {
       const suggestion = SDK_SPELLINGS.get(name);
       const hint = suggestion === undefined ? "" : `: did you mean "${suggestion}"?`;
-      throw new TypeError(`Unknown Mailkube provider option "${name}"${hint}`);
+      throw new TypeError(`unknown option "${name}"${hint}`);
     }
   }
   for (const [name, rule] of RULES) {
     if (!rule.accepts(bag[name])) {
-      throw new TypeError(`Mailkube provider option "${name}" must be ${rule.expects}.`);
+      throw new TypeError(`option "${name}" must be ${rule.expects}`);
     }
   }
 }

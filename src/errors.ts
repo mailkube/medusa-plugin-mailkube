@@ -12,6 +12,7 @@ import {
   AuthenticationError,
   ConflictError,
   ConnectionError,
+  MailkubeError,
 } from "@mailkube/mailkube-node";
 import { MedusaError } from "@medusajs/framework/utils";
 
@@ -178,4 +179,19 @@ export function toNotificationError(error: unknown): MailkubeNotificationError {
     permanent: true,
     cause: error,
   });
+}
+
+/**
+ * The error `validateOptions` throws, which Medusa shows when the application starts.
+ * @param error - What `assertOptions` or `createClient` raised: a `TypeError` naming the option,
+ *   or the SDK's `MailkubeError` for a missing or unsendable key.
+ * @returns An `INVALID_DATA` error naming the option as the provider block spells it.
+ */
+export function toOptionsError(error: unknown): MedusaError {
+  const message = error instanceof Error ? error.message : String(error);
+  const hint = error instanceof MailkubeError ? ' (the provider option is "api_key")' : "";
+  return new MedusaError(
+    MedusaError.Types.INVALID_DATA,
+    `Invalid Mailkube provider options: ${message}${hint}`,
+  );
 }

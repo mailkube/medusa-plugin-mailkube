@@ -8,6 +8,8 @@
 
 import { Mailkube, type SendEmailParams } from "@mailkube/mailkube-node";
 
+import type { ProviderNotification } from "../src/service.js";
+
 /** The API base URL the SDK uses when nothing else is configured. */
 export const BASE_URL = "https://api.mailkube.com/mta/v1/";
 
@@ -133,7 +135,7 @@ export async function wireBody(params: Partial<SendEmailParams>): Promise<Record
 }
 
 /** What `send()` receives: Medusa's notification record, bookkeeping keys included. */
-export type NotificationRecord = Record<string, unknown>;
+export type NotificationRecord = ProviderNotification & Record<string, unknown>;
 
 /**
  * A valid notification as the Notification Module builds it for `send()`: the whole record it is
@@ -142,7 +144,7 @@ export type NotificationRecord = Record<string, unknown>;
  * @param overrides - Keys to set or replace.
  * @returns The notification.
  */
-export function medusaNotification(overrides: NotificationRecord = {}): NotificationRecord {
+export function medusaNotification(overrides: Record<string, unknown> = {}): NotificationRecord {
   return {
     id: "noti_01JTESTNOTIFICATION",
     to: "customer@example.test",

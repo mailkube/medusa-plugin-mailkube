@@ -1,0 +1,95 @@
+{
+  "name": "medusa-plugin-mailkube",
+  "version": "0.0.0",
+  "description": "Send Medusa v2 notifications through Mailkube, built on the Mailkube Node SDK.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Mail Tactic Corporation",
+  "homepage": "https://github.com/mailkube/medusa-plugin-mailkube#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mailkube/medusa-plugin-mailkube.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mailkube/medusa-plugin-mailkube/issues"
+  },
+  "keywords": [
+    "medusa-v2",
+    "medusa-plugin",
+    "medusa-plugin-integration",
+    "medusa-plugin-notification",
+    "medusa-provider",
+    "mailkube",
+    "email",
+    "transactional-email",
+    "notification-provider"
+  ],
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/providers/mailkube/index.d.cts",
+      "default": "./dist/providers/mailkube/index.cjs"
+    },
+    "./providers/*": {
+      "types": "./dist/providers/mailkube/index.d.cts",
+      "default": "./dist/providers/mailkube/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/providers/mailkube/index.cjs",
+  "types": "./dist/providers/mailkube/index.d.cts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node scripts/generate-version.mjs && tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --coverage",
+    "prepare": "node scripts/generate-version.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@mailkube/mailkube-node": "^1.3.1"
+  },
+  "peerDependencies": {
+    "@medusajs/framework": "^2.22.7"
+  },
+  "peerDependenciesMeta": {
+    "@medusajs/framework": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^10.0.1",
+    "@medusajs/framework": "2.25.0",
+    "@types/node": "^26.3.0",
+    "@vitest/coverage-v8": "^5.0.1",
+    "conventional-changelog-conventionalcommits": "^9.3.1",
+    "eslint": "^10.9.1",
+    "eslint-plugin-jsdoc": "^65.0.0",
+    "eslint-plugin-sonarjs": "^4.2.0",
+    "prettier": "^3.3.0",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.68.0",
+    "vitest": "^5.0.1"
+  },
+  "prettier": {
+    "semi": true,
+    "singleQuote": false,
+    "trailingComma": "all",
+    "printWidth": 100
+  }
+}

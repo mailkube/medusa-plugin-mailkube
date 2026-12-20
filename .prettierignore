@@ -1,0 +1,12 @@
+dist
+coverage
+node_modules
+
+# Prettier owns TS/JS/JSON formatting; prose docs (Markdown) are out of scope, matching the
+# python template where ruff formats only code. Governance docs live under common/ anyway.
+*.md
+
+# The harness's lockfile is npm's, and its runtime files are Medusa's
+test/integration/app/package-lock.json
+test/integration/app/.medusa
+test/integration/app/.tmp

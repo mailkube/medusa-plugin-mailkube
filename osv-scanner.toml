@@ -1,0 +1,15 @@
+# osv-scanner reads this next to package-lock.json, in CI and in the local gates alike.
+# Both findings sit in @medusajs/framework's own dependency tree (@mikro-orm/migrations > umzug >
+# @rushstack/node-core-library), which is a devDependency here and an optional peer: neither package
+# is installed by a consumer of this one, and neither is ours to bump (Medusa pins its tree). Each
+# entry expires, so it is read again when Medusa releases.
+
+[[IgnoredVulns]]
+id = "GHSA-2g4f-4pwh-qvx6"
+ignoreUntil = 2027-03-20T00:00:00Z
+reason = "ajv 8.13.0 in Medusa's dev tree (@rushstack/node-core-library); not shipped, not ours to fix"
+
+[[IgnoredVulns]]
+id = "GHSA-rfgr-cjwv-66j6"
+ignoreUntil = 2027-03-20T00:00:00Z
+reason = "semver 7.5.4 in Medusa's dev tree (@rushstack/node-core-library); not shipped, not ours to fix"

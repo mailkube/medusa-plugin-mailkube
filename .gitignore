@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Written from package.json by scripts/generate-version.mjs at build (and install) time, so the
+# published artifact carries the version semantic-release resolved. Generated, never committed.
+src/version.generated.ts
+
+# Coverage
+coverage/
+
+# `npm pack` output: the packaging and smoke gates build one locally
+*.tgz
+
+# Tooling caches
+.eslintcache
+.jscpd/
+
+# The integration harness's runtime files (test/integration/app): a Medusa project writes them
+# when it boots, and Jest writes its summary
+.medusa/
+.tmp/
+jest.json
+
+# Secrets / local config
+.env

@@ -153,8 +153,8 @@ it, which the retry above relies on.
 
 ## Documentation
 
-The [Mailkube docs](https://docs.mailkube.com) cover setup from the Mailkube side. The pages below
-live in this repository.
+The [Mailkube docs page for Medusa](https://docs.mailkube.com/sdks/medusa) covers setup from the
+Mailkube side. The pages below live in this repository.
 
 - [How it works](docs/how-it-works.md): the path of one email, and the module map.
 - [Configuration](docs/configuration.md): options, environment variables, senders.

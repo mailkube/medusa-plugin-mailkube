@@ -6,4 +6,4 @@ useDefault = true
 [[allowlists]]
 description = "The idempotency key the README, docs and tests use as an example; not a credential"
 regexTarget = "secret"
-regexes = ['''^order-1234-placed$''']
+regexes = ['''^order[-_][0-9]+[-_](placed|shipped)$''']

@@ -1,10 +1,8 @@
 # Link check for README.md, CONTRIBUTING.md, SECURITY.md and docs/ (the `docs` CI job).
 
-# npmjs.com answers bots with 403. The Mailkube docs page for this package does not exist yet; the
-# link lands in a `docs:` change once the page is live.
+# npmjs.com answers bots with 403.
 exclude = [
   '^https://(www\.)?npmjs\.com/',
-  '^https://docs\.mailkube\.com/sdks/medusa',
 ]
 
 # shields.io and GitHub rate-limit anonymous checks; a 429 is not a broken link.

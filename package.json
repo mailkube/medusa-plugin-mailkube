@@ -73,7 +73,7 @@
   "devDependencies": {
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
-    "@medusajs/framework": "2.25.0",
+    "@medusajs/framework": "2.25.3",
     "@types/node": "^26.3.0",
     "@vitest/coverage-v8": "^5.0.1",
     "conventional-changelog-conventionalcommits": "^9.3.1",
